@@ -1,0 +1,226 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_mdlpulse;
+
+use local_mdlpulse\local\client;
+use local_mdlpulse\local\reporter;
+use local_mdlpulse\local\state;
+use local_mdlpulse\local\collector\agenda;
+use local_mdlpulse\local\collector\inventory;
+
+/**
+ * Tests of the MDL Pulse agent.
+ *
+ * @package    local_mdlpulse
+ * @copyright  2026 MDL Pulse
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(reporter::class)]
+final class agent_test extends \advanced_testcase {
+    /** @var array requests captured by the fake transport */
+    protected $requests = [];
+
+    /**
+     * Fake platform: answers enrol and heartbeat, records what it received.
+     *
+     * @param int $status status for heartbeat
+     * @param array $answer body for heartbeat
+     */
+    protected function fake_platform(int $status = 202, array $answer = ['accepted' => true]): void {
+        $this->requests = [];
+        client::set_transport(function (string $url, array $headers, string $body) use ($status, $answer) {
+            $this->requests[] = ['url' => $url, 'headers' => $headers, 'body' => $body];
+            if (str_ends_with($url, '/enroll')) {
+                return ['status' => 201, 'body' => json_encode(['agent_id' => 'agt_1', 'agent_secret' => 'sec_1',
+                    'monitor_id' => 'mon_1'])];
+            }
+            return ['status' => $status, 'body' => json_encode($answer)];
+        });
+    }
+
+    protected function tearDown(): void {
+        client::set_transport(null);
+        parent::tearDown();
+    }
+
+    public function test_signature_is_stable(): void {
+        $sig = client::sign('secret', 1700000000, 'abc', 'post', '/api/v1/agents/heartbeat', '{}');
+        $canonical = "v1\n1700000000\nabc\nPOST\n/api/v1/agents/heartbeat\n" . hash('sha256', '{}');
+        $this->assertSame(hash_hmac('sha256', $canonical, 'secret'), $sig);
+    }
+
+    public function test_enrol_then_send_signed_report(): void {
+        $this->resetAfterTest();
+        set_config('endpoint', 'https://pulse.example.com/', 'local_mdlpulse');
+        set_config('enrolmenttoken', 'mdlp_enr_x', 'local_mdlpulse');
+        $this->fake_platform();
+
+        $result = reporter::send('heartbeat');
+        $this->assertTrue($result['ok']);
+        $this->assertSame('agt_1', state::get('agentid'));
+        $this->assertSame('', state::get('enrolmenttoken'));
+        $this->assertCount(2, $this->requests);
+        $this->assertContains('Authorization: Bearer mdlp_enr_x', $this->requests[0]['headers']);
+
+        // The report is signed with the secret received at enrolment.
+        $report = $this->requests[1];
+        $this->assertSame('https://pulse.example.com/api/v1/agents/heartbeat', $report['url']);
+        $h = [];
+        foreach ($report['headers'] as $line) {
+            [$name, $value] = explode(': ', $line, 2);
+            $h[$name] = $value;
+        }
+        $expected = client::sign(
+            'sec_1',
+            (int)$h['X-MDLPulse-Timestamp'],
+            $h['X-MDLPulse-Nonce'],
+            'POST',
+            '/api/v1/agents/heartbeat',
+            $report['body']
+        );
+        $this->assertSame('v1=' . $expected, $h['X-MDLPulse-Signature']);
+        $payload = json_decode($report['body'], true);
+        $this->assertSame(1, $payload['schema_version']);
+        $this->assertSame('heartbeat', $payload['kind']);
+        $this->assertSame($payload['report_id'], $h['Idempotency-Key']);
+        $this->assertArrayHasKey('online_5m', $payload['data']['users']);
+    }
+
+    public function test_cursor_only_advances_when_accepted(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('endpoint', 'https://pulse.example.com', 'local_mdlpulse');
+        set_config('agentid', 'agt_1', 'local_mdlpulse');
+        set_config('agentsecret', 'sec_1', 'local_mdlpulse');
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        set_config('buffersize', 0, 'logstore_standard');
+        $this->preventResetByRollback();
+        get_log_manager(true);
+
+        $this->fake_platform();
+        reporter::send('activity'); // First run sets the cursor.
+        $cursor = (int)state::get('cursor_activity');
+
+        $user = $this->getDataGenerator()->create_user();
+        \core\event\user_loggedin::create(['userid' => $user->id, 'objectid' => $user->id,
+            'other' => ['username' => $user->username]])->trigger();
+
+        $this->fake_platform(503, ['error' => ['code' => 'maintenance']]);
+        $this->assertFalse(reporter::send('activity')['ok']);
+        $this->assertSame($cursor, (int)state::get('cursor_activity'));
+        $this->assertGreaterThan(time(), (int)state::get('backoffuntil'));
+
+        set_config('backoffuntil', 0, 'local_mdlpulse');
+        $this->fake_platform();
+        $this->assertTrue(reporter::send('activity')['ok']);
+        $payload = json_decode(end($this->requests)['body'], true);
+        $this->assertSame(1, $payload['data']['logins']['success']);
+        $this->assertGreaterThan($cursor, (int)state::get('cursor_activity'));
+    }
+
+    public function test_secret_rotation(): void {
+        $this->resetAfterTest();
+        set_config('endpoint', 'https://pulse.example.com', 'local_mdlpulse');
+        set_config('agentid', 'agt_1', 'local_mdlpulse');
+        set_config('agentsecret', 'sec_1', 'local_mdlpulse');
+        $this->fake_platform(202, ['accepted' => true, 'credentials' => ['agent_secret' => 'sec_2'],
+            'features' => ['gzip' => true]]);
+        $this->assertTrue(reporter::send('heartbeat')['ok']);
+        $this->assertSame('sec_2', state::get('agentsecret'));
+        $this->assertEquals(1, state::get('gzip'));
+    }
+
+    public function test_default_endpoint(): void {
+        $this->resetAfterTest();
+        set_config('endpoint', '', 'local_mdlpulse');
+        $this->assertSame('https://api.mdlpulse.app', state::endpoint());
+        set_config('endpoint', 'https://staging.mdlpulse.app/', 'local_mdlpulse');
+        $this->assertSame('https://staging.mdlpulse.app', state::endpoint());
+    }
+
+    public function test_http_endpoint_refused(): void {
+        $this->resetAfterTest();
+        set_config('endpoint', 'http://pulse.example.com', 'local_mdlpulse');
+        set_config('agentid', 'agt_1', 'local_mdlpulse');
+        set_config('agentsecret', 'sec_1', 'local_mdlpulse');
+        $this->fake_platform();
+        $this->assertSame('endpoint_must_use_https', reporter::send('heartbeat')['error']);
+        $this->assertCount(0, $this->requests);
+    }
+
+    public function test_agenda_forecast_and_summary(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course(['shortname' => 'MAT101']);
+        for ($i = 0; $i < 5; $i++) {
+            $gen->enrol_user($gen->create_user()->id, $course->id, 'student');
+        }
+        $teacher = $gen->create_user();
+        $gen->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $now = time();
+        $gen->create_module('quiz', ['course' => $course->id, 'name' => 'Final', 'timeopen' => $now + DAYSECS,
+            'timeclose' => $now + DAYSECS + 2 * HOURSECS, 'timelimit' => HOURSECS]);
+
+        $data = agenda::collect()['data'];
+        $this->assertCount(1, $data['quizzes']);
+        $quiz = $data['quizzes'][0];
+        $this->assertSame('synchronous', $quiz['kind']);
+        $this->assertSame(5, $quiz['expected_participants']); // Teachers cannot attempt.
+        $this->assertSame('Final', $quiz['name']);
+        $this->assertSame(5, $data['daily'][0]['quiz_participants']);
+
+        set_config('sendnames', 0, 'local_mdlpulse');
+        $data = agenda::collect()['data'];
+        $this->assertArrayNotHasKey('name', $data['quizzes'][0]);
+    }
+
+    public function test_summarise_attempts(): void {
+        $t = 1800000000 - (1800000000 % 60);
+        $attempts = [
+            (object)['userid' => 1, 'state' => 'finished', 'timestart' => $t, 'timefinish' => $t + 600, 'timemodified' => 0],
+            (object)['userid' => 2, 'state' => 'finished', 'timestart' => $t + 60, 'timefinish' => $t + 1260,
+                'timemodified' => 0],
+            (object)['userid' => 3, 'state' => 'abandoned', 'timestart' => $t + 1800, 'timefinish' => 0,
+                'timemodified' => $t + 1900],
+        ];
+        $s = agenda::summarise_attempts($attempts, $t + 7200);
+        $this->assertSame(3, $s['participants']);
+        $this->assertSame(2, $s['attempts_finished']);
+        $this->assertSame(1, $s['attempts_abandoned']);
+        $this->assertSame(900, $s['duration_mean_s']);
+        $this->assertSame(2, $s['peak_concurrent']);
+        $this->assertSame(gmdate('Y-m-d\TH:i:s\Z', $t + 60), $s['peak_at']);
+    }
+
+    public function test_quiz_kind_and_versions(): void {
+        $this->assertSame('synchronous', agenda::quiz_kind(1000, 1000 + 2 * HOURSECS, HOURSECS));
+        $this->assertSame('open_window', agenda::quiz_kind(1000, 1000 + 3 * DAYSECS, HOURSECS));
+        $this->assertSame('open_window', agenda::quiz_kind(0, 5000, 0));
+        $this->assertSame('17.12', inventory::short_version('17.12 (Debian 17.12-1.pgdg13+1)', 'database'));
+        $this->assertSame('8.0.36', inventory::short_version('8.0.36-0ubuntu0.22.04.1', 'database'));
+    }
+
+    public function test_inventory_sends_no_paths(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $json = json_encode(inventory::collect()['data'], JSON_UNESCAPED_SLASHES);
+        $this->assertStringNotContainsString($CFG->dataroot, $json);
+        $this->assertStringNotContainsString($CFG->dirroot, $json);
+        $this->assertStringNotContainsString(php_uname('n'), $json);
+    }
+}
