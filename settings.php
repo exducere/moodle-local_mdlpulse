@@ -46,16 +46,6 @@ if ($hassiteconfig) {
             1
         ));
 
-        // The endpoint must come before the token: the token callback uses it right away.
-        $settings->add(new admin_setting_configtext(
-            'local_mdlpulse/endpoint',
-            get_string('endpoint', 'local_mdlpulse'),
-            get_string('endpoint_desc', 'local_mdlpulse'),
-            \local_mdlpulse\local\state::DEFAULT_ENDPOINT,
-            PARAM_URL,
-            60
-        ));
-
         $token = new admin_setting_configtext(
             'local_mdlpulse/enrolmenttoken',
             get_string('enrolmenttoken', 'local_mdlpulse'),

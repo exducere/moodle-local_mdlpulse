@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['agentid'] = 'ID del agente';
 $string['backfilldays'] = 'Histórico de cuestionarios a cargar la primera vez (días)';
-$string['backfilldays_desc'] = 'Al conectar el sitio se envían, hora a hora, los intentos terminados en estos días anteriores, para las gráficas del histórico. Con 0 solo se envían los intentos nuevos.';
+$string['backfilldays_desc'] = 'Al conectar el sitio se envían, hora a hora, los intentos terminados en estos días anteriores, para las gráficas del histórico. Vacío o 0 equivale al valor por defecto, 30 días.';
 $string['datahdr'] = 'Datos que se envían';
 $string['datahdr_desc'] = 'Solo se envían conteos y agregados. Nunca nombres, correos, direcciones IP de usuarios, respuestas ni notas individuales, rutas del servidor, nombres de host ni secretos. Puede ver exactamente lo que se envía con «Vista previa» en la página de estado.';
 $string['disabled_notice'] = 'El envío está desactivado en los ajustes.';
@@ -35,12 +35,11 @@ $string['disconnected'] = 'Este sitio ya no guarda la credencial de MDL Pulse. R
 $string['enabled'] = 'Enviar datos a MDL Pulse';
 $string['enabled_desc'] = 'Si está desactivado, las tareas programadas se ejecutan pero no envían nada. MDL Pulse mostrará el sitio sin envíos.';
 $string['endpoint'] = 'Dirección de MDL Pulse';
-$string['endpoint_desc'] = 'Dirección base de la API de MDL Pulse. Deje el valor por defecto (https://api.mdlpulse.app) salvo que MDL Pulse le indique otra. Debe usar HTTPS.';
 $string['enrolledat'] = 'Conectado el';
 $string['enrolmenttoken'] = 'Token de enrolamiento';
 $string['enrolmenttoken_desc'] = 'Pegue el token de un solo uso (mdlp_enr_…) que muestra MDL Pulse y guarde. El sitio se conecta en el momento; después el token se borra y se reemplaza por una credencial que nunca se muestra.';
 $string['horizondays'] = 'Horizonte de la agenda (días)';
-$string['horizondays_desc'] = 'Se envían los cuestionarios, tareas y sesiones en vivo que abren o cierran dentro de estos días, para prever la carga.';
+$string['horizondays_desc'] = 'Se envían los cuestionarios, tareas y sesiones en vivo que abren o cierran dentro de estos días, para prever la carga. Vacío o 0 equivale al valor por defecto, 14 días.';
 $string['lastaccepted'] = 'Último aceptado';
 $string['lastattempt'] = 'Último intento';
 $string['lasterror'] = 'Último error';

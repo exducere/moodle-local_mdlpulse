@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['agentid'] = 'Agent-ID';
 $string['backfilldays'] = 'Beim ersten Mal zu ladender Testverlauf (Tage)';
-$string['backfilldays_desc'] = 'Beim Verbinden der Website werden die in diesen vergangenen Tagen beendeten Versuche Stunde für Stunde für die Verlaufsdiagramme gesendet. Bei 0 werden nur neue Versuche gesendet.';
+$string['backfilldays_desc'] = 'Beim Verbinden der Website werden die in diesen vergangenen Tagen beendeten Versuche Stunde für Stunde für die Verlaufsdiagramme gesendet. Leer oder 0 bedeutet den Standardwert von 30 Tagen.';
 $string['datahdr'] = 'Gesendete Daten';
 $string['datahdr_desc'] = 'Es werden nur Zählungen und Aggregate gesendet. Niemals Namen, E-Mail-Adressen, IP-Adressen von Nutzer/innen, Antworten oder einzelne Bewertungen, Serverpfade, Hostnamen oder Geheimnisse. Mit „Vorschau“ auf der Statusseite sehen Sie genau, was gesendet wird.';
 $string['disabled_notice'] = 'Das Senden ist in den Einstellungen ausgeschaltet.';
@@ -35,12 +35,11 @@ $string['disconnected'] = 'Diese Website speichert die MDL-Pulse-Zugangsdaten ni
 $string['enabled'] = 'Daten an MDL Pulse senden';
 $string['enabled_desc'] = 'Wenn ausgeschaltet, laufen die geplanten Aufgaben, senden aber nichts. MDL Pulse zeigt die Website dann als stumm an.';
 $string['endpoint'] = 'MDL-Pulse-Adresse';
-$string['endpoint_desc'] = 'Basisadresse der MDL-Pulse-API. Behalten Sie den Standardwert (https://api.mdlpulse.app), sofern MDL Pulse Ihnen keine andere Adresse nennt. Sie muss HTTPS verwenden.';
 $string['enrolledat'] = 'Verbunden am';
 $string['enrolmenttoken'] = 'Registrierungstoken';
 $string['enrolmenttoken_desc'] = 'Fügen Sie das einmalige Token (mdlp_enr_…) aus MDL Pulse ein und speichern Sie. Die Website verbindet sich sofort; danach wird das Token gelöscht und durch Zugangsdaten ersetzt, die nie angezeigt werden.';
 $string['horizondays'] = 'Zeitraum der Agenda (Tage)';
-$string['horizondays_desc'] = 'Tests, Aufgaben und Live-Sitzungen, die innerhalb dieser Tage öffnen oder schließen, werden zur Lastprognose gesendet.';
+$string['horizondays_desc'] = 'Tests, Aufgaben und Live-Sitzungen, die innerhalb dieser Tage öffnen oder schließen, werden zur Lastprognose gesendet. Leer oder 0 bedeutet den Standardwert von 14 Tagen.';
 $string['lastaccepted'] = 'Zuletzt angenommen';
 $string['lastattempt'] = 'Letzter Versuch';
 $string['lasterror'] = 'Letzter Fehler';

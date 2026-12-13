@@ -29,7 +29,10 @@ class state {
     /** Plugin component name. */
     public const COMPONENT = 'local_mdlpulse';
 
-    /** Default address of the MDL Pulse API. */
+    /**
+     * Address of the MDL Pulse API. It is not an admin setting: only a developer can override it with
+     * $CFG->forced_plugin_settings['local_mdlpulse']['endpoint'] in config.php.
+     */
     public const DEFAULT_ENDPOINT = 'https://api.mdlpulse.app';
 
     /** Agent states shown on the status page. */
@@ -109,7 +112,7 @@ class state {
     }
 
     /**
-     * Integer setting clamped to a range.
+     * Integer setting clamped to a range. An empty value, or 0 when zero is not allowed, gives the default.
      *
      * @param string $name
      * @param int $default
@@ -118,8 +121,11 @@ class state {
      * @return int
      */
     public static function int(string $name, int $default, int $min, int $max): int {
-        $value = (int)self::get($name, $default);
-        return max($min, min($max, $value));
+        $raw = trim((string)self::get($name, ''));
+        if ($raw === '' || !is_numeric($raw) || ((int)$raw === 0 && $min > 0)) {
+            return $default;
+        }
+        return max($min, min($max, (int)$raw));
     }
 
     /**

@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['agentid'] = 'ID de l\'agent';
 $string['backfilldays'] = 'Historique des tests à charger la première fois (jours)';
-$string['backfilldays_desc'] = 'Lors de la connexion du site, les tentatives terminées pendant ces derniers jours sont envoyées, heure par heure, pour les graphiques d\'historique. Avec 0, seules les nouvelles tentatives sont envoyées.';
+$string['backfilldays_desc'] = 'Lors de la connexion du site, les tentatives terminées pendant ces derniers jours sont envoyées, heure par heure, pour les graphiques d\'historique. Vide ou 0 correspond à la valeur par défaut, 30 jours.';
 $string['datahdr'] = 'Données envoyées';
 $string['datahdr_desc'] = 'Seuls des comptages et des agrégats sont envoyés. Jamais de noms, d\'adresses de courriel, d\'adresses IP d\'utilisateurs, de réponses ou de notes individuelles, de chemins du serveur, de noms d\'hôte ni de secrets. Vous pouvez voir exactement ce qui est envoyé avec « Aperçu » sur la page d\'état.';
 $string['disabled_notice'] = 'L\'envoi est désactivé dans les paramètres.';
@@ -35,12 +35,11 @@ $string['disconnected'] = 'Ce site ne conserve plus l\'identifiant MDL Pulse. R�
 $string['enabled'] = 'Envoyer les données à MDL Pulse';
 $string['enabled_desc'] = 'Si désactivé, les tâches planifiées s\'exécutent mais n\'envoient rien. MDL Pulse indiquera alors que le site n\'envoie plus rien.';
 $string['endpoint'] = 'Adresse de MDL Pulse';
-$string['endpoint_desc'] = 'Adresse de base de l\'API MDL Pulse. Gardez la valeur par défaut (https://api.mdlpulse.app) sauf si MDL Pulse vous en indique une autre. Elle doit utiliser HTTPS.';
 $string['enrolledat'] = 'Connecté le';
 $string['enrolmenttoken'] = 'Jeton d\'enregistrement';
 $string['enrolmenttoken_desc'] = 'Collez le jeton à usage unique (mdlp_enr_…) affiché par MDL Pulse et enregistrez. Le site se connecte immédiatement ; le jeton est ensuite supprimé et remplacé par un identifiant qui n\'est jamais affiché.';
 $string['horizondays'] = 'Horizon de l\'agenda (jours)';
-$string['horizondays_desc'] = 'Les tests, devoirs et sessions en direct qui ouvrent ou ferment pendant ces jours sont envoyés pour prévoir la charge.';
+$string['horizondays_desc'] = 'Les tests, devoirs et sessions en direct qui ouvrent ou ferment pendant ces jours sont envoyés pour prévoir la charge. Vide ou 0 correspond à la valeur par défaut, 14 jours.';
 $string['lastaccepted'] = 'Dernier accepté';
 $string['lastattempt'] = 'Dernier essai';
 $string['lasterror'] = 'Dernière erreur';

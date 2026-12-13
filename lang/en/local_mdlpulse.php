@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['agentid'] = 'Agent ID';
 $string['backfilldays'] = 'Quiz history to load the first time (days)';
-$string['backfilldays_desc'] = 'When the site is connected, attempts finished during these past days are sent, hour by hour, for the history charts. 0 sends only new attempts.';
+$string['backfilldays_desc'] = 'When the site is connected, attempts finished during these past days are sent, hour by hour, for the history charts. Empty or 0 means the default, 30 days.';
 $string['datahdr'] = 'Data sent';
 $string['datahdr_desc'] = 'Only counts and aggregates are sent. Never names, email addresses, IP addresses of users, answers or grades of individual users, server paths, host names or secrets. You can see exactly what is sent with Preview on the status page.';
 $string['disabled_notice'] = 'Sending is switched off in the settings.';
@@ -35,12 +35,11 @@ $string['disconnected'] = 'This site no longer holds the MDL Pulse credential. R
 $string['enabled'] = 'Send data to MDL Pulse';
 $string['enabled_desc'] = 'When off, the scheduled tasks run but send nothing. MDL Pulse will then report the site as silent.';
 $string['endpoint'] = 'MDL Pulse address';
-$string['endpoint_desc'] = 'Base address of the MDL Pulse API. Leave the default (https://api.mdlpulse.app) unless MDL Pulse gives you another one. It must use HTTPS.';
 $string['enrolledat'] = 'Connected on';
 $string['enrolmenttoken'] = 'Enrolment token';
 $string['enrolmenttoken_desc'] = 'Paste the one-time token (mdlp_enr_…) shown by MDL Pulse and save. The site connects at once; the token is then deleted and replaced by a credential that is never shown.';
 $string['horizondays'] = 'Agenda horizon (days)';
-$string['horizondays_desc'] = 'Quizzes, assignments and live sessions that open or close within these days are sent to forecast the load.';
+$string['horizondays_desc'] = 'Quizzes, assignments and live sessions that open or close within these days are sent to forecast the load. Empty or 0 means the default, 14 days.';
 $string['lastaccepted'] = 'Last accepted';
 $string['lastattempt'] = 'Last attempt';
 $string['lasterror'] = 'Last error';

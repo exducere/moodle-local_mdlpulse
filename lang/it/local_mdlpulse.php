@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['agentid'] = 'ID dell\'agente';
 $string['backfilldays'] = 'Storico dei quiz da caricare la prima volta (giorni)';
-$string['backfilldays_desc'] = 'Quando il sito viene collegato, i tentativi terminati negli ultimi giorni vengono inviati, ora per ora, per i grafici dello storico. Con 0 vengono inviati solo i nuovi tentativi.';
+$string['backfilldays_desc'] = 'Quando il sito viene collegato, i tentativi terminati negli ultimi giorni vengono inviati, ora per ora, per i grafici dello storico. Vuoto o 0 equivale al valore predefinito, 30 giorni.';
 $string['datahdr'] = 'Dati inviati';
 $string['datahdr_desc'] = 'Vengono inviati solo conteggi e aggregati. Mai nomi, indirizzi email, indirizzi IP degli utenti, risposte o voti individuali, percorsi del server, nomi host o segreti. Con «Anteprima» nella pagina di stato puoi vedere esattamente cosa viene inviato.';
 $string['disabled_notice'] = 'L\'invio è disattivato nelle impostazioni.';
@@ -35,12 +35,11 @@ $string['disconnected'] = 'Questo sito non conserva più la credenziale di MDL P
 $string['enabled'] = 'Invia dati a MDL Pulse';
 $string['enabled_desc'] = 'Se disattivato, le attività pianificate vengono eseguite ma non inviano nulla. MDL Pulse mostrerà il sito come silenzioso.';
 $string['endpoint'] = 'Indirizzo di MDL Pulse';
-$string['endpoint_desc'] = 'Indirizzo base dell\'API di MDL Pulse. Lascia il valore predefinito (https://api.mdlpulse.app) a meno che MDL Pulse non te ne indichi un altro. Deve usare HTTPS.';
 $string['enrolledat'] = 'Collegato il';
 $string['enrolmenttoken'] = 'Token di registrazione';
 $string['enrolmenttoken_desc'] = 'Incolla il token monouso (mdlp_enr_…) mostrato da MDL Pulse e salva. Il sito si collega subito; poi il token viene eliminato e sostituito da una credenziale che non viene mai mostrata.';
 $string['horizondays'] = 'Orizzonte dell\'agenda (giorni)';
-$string['horizondays_desc'] = 'Quiz, compiti e sessioni dal vivo che aprono o chiudono entro questi giorni vengono inviati per prevedere il carico.';
+$string['horizondays_desc'] = 'Quiz, compiti e sessioni dal vivo che aprono o chiudono entro questi giorni vengono inviati per prevedere il carico. Vuoto o 0 equivale al valore predefinito, 14 giorni.';
 $string['lastaccepted'] = 'Ultimo accettato';
 $string['lastattempt'] = 'Ultimo tentativo';
 $string['lasterror'] = 'Ultimo errore';

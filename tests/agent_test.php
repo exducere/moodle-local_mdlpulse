@@ -144,12 +144,27 @@ final class agent_test extends \advanced_testcase {
         $this->assertEquals(1, state::get('gzip'));
     }
 
-    public function test_default_endpoint(): void {
+    public function test_fixed_endpoint_and_developer_override(): void {
+        global $CFG;
         $this->resetAfterTest();
-        set_config('endpoint', '', 'local_mdlpulse');
+        unset_config('endpoint', 'local_mdlpulse');
         $this->assertSame('https://api.mdlpulse.app', state::endpoint());
-        set_config('endpoint', 'https://staging.mdlpulse.app/', 'local_mdlpulse');
+        // Only config.php can change it.
+        $CFG->forced_plugin_settings['local_mdlpulse']['endpoint'] = 'https://staging.mdlpulse.app/';
         $this->assertSame('https://staging.mdlpulse.app', state::endpoint());
+        unset($CFG->forced_plugin_settings['local_mdlpulse']);
+    }
+
+    public function test_empty_or_zero_days_use_defaults(): void {
+        $this->resetAfterTest();
+        set_config('horizondays', 0, 'local_mdlpulse');
+        set_config('backfilldays', '', 'local_mdlpulse');
+        set_config('peakthreshold', 0, 'local_mdlpulse');
+        $this->assertSame(14, state::int('horizondays', 14, 1, 60));
+        $this->assertSame(30, state::int('backfilldays', 30, 1, 365));
+        $this->assertSame(0, state::int('peakthreshold', 300, 0, 1000000)); // 0 is valid here: never skip.
+        set_config('horizondays', 500, 'local_mdlpulse');
+        $this->assertSame(60, state::int('horizondays', 14, 1, 60));
     }
 
     public function test_http_endpoint_refused(): void {

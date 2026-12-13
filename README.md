@@ -32,11 +32,10 @@ Nunca envía nombres de usuarios, correos, IP, respuestas, notas individuales, p
 | Ajuste | Defecto | Para qué |
 |---|---|---|
 | Enviar datos | Sí | Interruptor general |
-| Dirección de MDL Pulse | `https://api.mdlpulse.app` | URL base HTTPS. Solo se cambia para pruebas o instalaciones propias |
 | Token de enrolamiento | (vacío) | Un solo uso |
 | Enviar nombres de cursos y actividades | Sí | Alertas legibles |
-| Horizonte de la agenda | 14 días | Cuánto mirar hacia delante |
-| Histórico de cuestionarios la primera vez | 30 días | Carga inicial para gráficas |
+| Horizonte de la agenda | 14 días | Cuánto mirar hacia delante (vacío o 0: 14) |
+| Histórico de cuestionarios la primera vez | 30 días | Carga inicial para gráficas (vacío o 0: 30) |
 | Umbral de pico | 300 intentos | Con más intentos activos, la agenda no hace consultas pesadas |
 
 ## Línea de comandos
@@ -48,4 +47,11 @@ php local/mdlpulse/cli/report.php --kind=all --send
 
 Pruebas: `vendor/bin/phpunit local/mdlpulse/tests/agent_test.php`.
 
-Para probar contra un servidor local sin HTTPS, añada en `config.php`: `$CFG->local_mdlpulse_allow_http = true;` y vacíe `curlsecurityblockedhosts` si el servidor está en una red privada.
+La dirección de la API es fija (`https://api.mdlpulse.app`) y no aparece en los ajustes. Solo para desarrollo se puede cambiar en `config.php`:
+
+```php
+$CFG->forced_plugin_settings['local_mdlpulse']['endpoint'] = 'https://staging.mdlpulse.app';
+$CFG->local_mdlpulse_allow_http = true; // solo si el servidor de pruebas no usa HTTPS
+```
+
+Si el servidor de pruebas está en una red privada, vacíe también `curlsecurityblockedhosts`.

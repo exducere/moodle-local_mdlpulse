@@ -572,7 +572,7 @@ class agenda extends base {
         $currenthour = $now - ($now % HOURSECS);
         $from = (int)state::get('quiz_history_watermark', 0);
         if (!$from) {
-            $from = $currenthour - state::int('backfilldays', 30, 0, 365) * DAYSECS;
+            $from = $currenthour - state::int('backfilldays', 30, 1, 365) * DAYSECS;
         }
         $to = min($currenthour, $from + self::MAX_HISTORY_HOURS * HOURSECS);
         if ($to <= $from) {

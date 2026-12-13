@@ -110,7 +110,14 @@ abstract class base {
                 'commit' => [$cursorname => $maxid]];
         }
         $cursor = (int)$cursor;
-        // Never read more than 500k rows in one go; the rest is read next time.
+        // Skip gaps in the ids (log purged, or an empty log when the cursor was set) so the cap below
+        // counts real rows.
+        $nextid = (int)$DB->get_field_sql('SELECT MIN(id) FROM {logstore_standard_log} WHERE id > :cursor',
+            ['cursor' => $cursor]);
+        if ($nextid > $cursor + 1) {
+            $cursor = $nextid - 1;
+        }
+        // Never read more than 500k ids in one go; the rest is read next time.
         $toid = min($maxid, $cursor + 500000);
         $out = [];
         foreach ($events as $event) {
