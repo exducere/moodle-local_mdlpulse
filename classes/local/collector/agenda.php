@@ -79,6 +79,11 @@ class agenda extends base {
             $data['live_sessions']
         )) ?? [];
         $data['quiz_summaries'] = self::safe('quiz_summaries', fn() => self::quiz_summaries($now)) ?? [];
+        $usage = self::safe('usage_time', fn() => self::usage_time($now));
+        if ($usage) {
+            $data['usage_time'] = $usage['data'];
+            $commit += $usage['commit'];
+        }
         $history = self::safe('quiz_history', fn() => self::quiz_history($now));
         if ($history) {
             $data['quiz_history'] = $history['data'];
@@ -555,6 +560,101 @@ class agenda extends base {
             'peak_at' => $peakminute === null ? null : self::iso($peakminute * 60),
             'curve_step_minutes' => isset($step) ? $step : null,
             'curve' => $curve,
+        ];
+    }
+
+    /**
+     * Time spent on the site per completed day (site timezone), estimated from the standard log: the
+     * events of each user are joined into sessions, and a pause of more than 30 minutes closes one.
+     * Reads the day in timecreated order (indexed) with one row per event and keeps only a running
+     * total per user in memory. At most two pending days per report.
+     *
+     * @param int $now
+     * @return array|null ['data' => list, 'commit' => array]
+     */
+    protected static function usage_time(int $now): ?array {
+        global $DB, $CFG;
+        if (!self::logstore_enabled()) {
+            return null;
+        }
+        $tz = \core_date::get_server_timezone_object();
+        $today = (new \DateTime('@' . $now))->setTimezone($tz)->setTime(0, 0);
+        $yesterday = (clone $today)->modify('-1 day')->format('Y-m-d');
+        $last = (string)state::get('usage_day', '');
+        $next = $last === '' ? $yesterday : (new \DateTime($last, $tz))->modify('+1 day')->format('Y-m-d');
+        $out = [];
+        $done = $last;
+        for ($i = 0; $i < 2 && $next <= $yesterday; $i++) {
+            $start = new \DateTime($next, $tz);
+            $end = (clone $start)->modify('+1 day');
+            $out[] = ['date' => $next] + self::usage_for_day(
+                $start->getTimestamp(),
+                $end->getTimestamp(),
+                (int)$CFG->siteguest
+            );
+            $done = $next;
+            $next = $end->format('Y-m-d');
+        }
+        if (!$out) {
+            return null;
+        }
+        return ['data' => $out, 'commit' => ['usage_day' => $done]];
+    }
+
+    /**
+     * Sessions and time of use for one day. Public for unit tests.
+     *
+     * @param int $from
+     * @param int $to
+     * @param int $guestid
+     * @return array
+     */
+    public static function usage_for_day(int $from, int $to, int $guestid): array {
+        global $DB;
+        $gap = 30 * MINSECS;
+        $maxrows = 3000000;
+        $users = []; // Userid => [session start, last event, total seconds, sessions].
+        $rows = 0;
+        $rs = $DB->get_recordset_select(
+            'logstore_standard_log',
+            'timecreated >= :from AND timecreated < :to AND userid > 0 AND userid <> :guest AND anonymous = 0',
+            ['from' => $from, 'to' => $to, 'guest' => $guestid],
+            'timecreated ASC',
+            'id, userid, timecreated'
+        );
+        foreach ($rs as $row) {
+            if (++$rows > $maxrows) {
+                break;
+            }
+            $t = (int)$row->timecreated;
+            $u = (int)$row->userid;
+            if (!isset($users[$u])) {
+                $users[$u] = [$t, $t, 0, 1];
+            } else if ($t - $users[$u][1] > $gap) {
+                $users[$u][2] += $users[$u][1] - $users[$u][0];
+                $users[$u] = [$t, $t, $users[$u][2], $users[$u][3] + 1];
+            } else {
+                $users[$u][1] = $t;
+            }
+        }
+        $rs->close();
+        $totals = [];
+        $sessions = 0;
+        foreach ($users as $u) {
+            $totals[] = $u[2] + ($u[1] - $u[0]);
+            $sessions += $u[3];
+        }
+        sort($totals);
+        $n = count($totals);
+        return [
+            'active_users' => $n,
+            'sessions' => $sessions,
+            'total_s' => array_sum($totals),
+            'mean_s_per_user' => $n ? (int)round(array_sum($totals) / $n) : 0,
+            'median_s_per_user' => $n ? (int)($n % 2 ? $totals[intdiv($n, 2)]
+                : round(($totals[$n / 2 - 1] + $totals[$n / 2]) / 2)) : 0,
+            'events' => min($rows, $maxrows),
+            'truncated' => $rows > $maxrows,
         ];
     }
 

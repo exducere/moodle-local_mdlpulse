@@ -75,6 +75,14 @@ class activity extends base {
                 'submissions' => $events ? $ev(self::EVENT_ASSIGN_SUBMITTED, 'count') : null,
             ],
             'users' => self::safe('users', fn() => self::users($now, $since)),
+            'quizzes_5m' => $events ? (self::safe('quizzes_5m', fn() => self::per_activity(
+                $events,
+                [self::EVENT_QUIZ_STARTED => 'started', self::EVENT_QUIZ_SUBMITTED => 'submitted']
+            )) ?? []) : null,
+            'assignments_5m' => $events ? (self::safe('assignments_5m', fn() => self::per_activity(
+                $events,
+                [self::EVENT_ASSIGN_SUBMITTED => 'submitted']
+            )) ?? []) : null,
             'enrolments_new' => self::safe('enrolments_new', fn() => $DB->count_records_select(
                 'user_enrolments',
                 'timecreated >= :since',
@@ -83,6 +91,39 @@ class activity extends base {
         ];
         $data['errors'] = self::take_errors();
         return ['data' => $data, 'commit' => $commit];
+    }
+
+    /**
+     * Events of the window per activity (course module), read on the primary key range already counted.
+     *
+     * @param array $window log_window() result
+     * @param array $events event name => output field
+     * @return array list of ['cm_id' => int, field => int, ...]
+     */
+    protected static function per_activity(array $window, array $events): array {
+        global $DB;
+        if ($window['to_id'] <= $window['from_id']) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($events), SQL_PARAMS_NAMED, 'ev');
+        $params += ['fromid' => $window['from_id'], 'toid' => $window['to_id'], 'level' => CONTEXT_MODULE];
+        $rs = $DB->get_recordset_sql("SELECT eventname, contextinstanceid, COUNT(1) AS total, COUNT(DISTINCT userid) AS users
+                                        FROM {logstore_standard_log}
+                                       WHERE id > :fromid AND id <= :toid AND contextlevel = :level AND eventname $insql
+                                    GROUP BY eventname, contextinstanceid", $params);
+        $out = [];
+        foreach ($rs as $row) {
+            $cm = (int)$row->contextinstanceid;
+            $field = $events[$row->eventname];
+            $out[$cm] = $out[$cm] ?? array_merge(['cm_id' => $cm], array_fill_keys(array_values($events), 0));
+            $out[$cm][$field] = (int)$row->total;
+            if ($field === 'submitted') {
+                $out[$cm]['users_submitted'] = (int)$row->users;
+            }
+        }
+        $rs->close();
+        ksort($out);
+        return array_values($out);
     }
 
     /**
@@ -99,6 +140,7 @@ class activity extends base {
         return [
             'total' => $DB->count_records_select('user', $real, $p),
             'suspended' => $DB->count_records_select('user', "$real AND suspended = 1", $p),
+            'deleted' => $DB->count_records('user', ['deleted' => 1]),
             'new' => $DB->count_records_select('user', "$real AND timecreated >= :since", $p + ['since' => $since]),
             'online_5m' => $DB->count_records_select('user', "$real AND lastaccess >= :t", $p + ['t' => $now - 300]),
             'active_24h' => $DB->count_records_select('user', "$real AND lastaccess >= :t", $p + ['t' => $now - DAYSECS]),

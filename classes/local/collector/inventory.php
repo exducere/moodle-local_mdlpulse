@@ -16,6 +16,8 @@
 
 namespace local_mdlpulse\local\collector;
 
+use local_mdlpulse\local\state;
+
 /**
  * Every day and after each upgrade: version, plugins, Check API, environment and an allowlist of
  * server settings. phpinfo is never sent: no host name, kernel, paths, environment or secrets.
@@ -48,6 +50,8 @@ class inventory extends base {
             'php' => self::safe('php', fn() => self::php()),
             'database' => self::safe('database', fn() => self::database()),
             'os_family' => PHP_OS_FAMILY,
+            'os' => self::safe('os', fn() => self::os()),
+            'storage' => self::safe('storage', fn() => self::storage()),
             'caches' => self::safe('caches', fn() => self::caches()),
             'plugins' => self::safe('plugins', fn() => self::plugins()),
             'site' => self::safe('site', fn() => self::site()),
@@ -214,7 +218,22 @@ class inventory extends base {
             'settings' => $settings,
             'opcache_cli' => $opcache,
             'extensions' => array_values(array_map('strtolower', $extensions)),
+            'web_settings' => self::web_settings(),
         ];
+    }
+
+    /**
+     * PHP settings of the web server, as captured on the last web page served (null until one is).
+     *
+     * @return array|null
+     */
+    protected static function web_settings(): ?array {
+        $raw = state::get('websettings', '');
+        $data = $raw ? json_decode($raw, true) : null;
+        if (!is_array($data)) {
+            return null;
+        }
+        return $data + ['captured_at' => self::iso((int)state::get('websettings_time', 0) ?: null)];
     }
 
     /**
@@ -269,6 +288,7 @@ class inventory extends base {
      */
     protected static function plugins(): array {
         $additional = [];
+        $updates = [];
         $standard = 0;
         $disabled = 0;
         foreach (\core_plugin_manager::instance()->get_plugins() as $type => $list) {
@@ -276,6 +296,24 @@ class inventory extends base {
                 if ($plugin->is_standard()) {
                     $standard++;
                     continue;
+                }
+                $available = self::safe('plugin_updates', fn() => $plugin->available_updates());
+                if ($available) {
+                    $latest = null;
+                    foreach ($available as $info) {
+                        if ($latest === null || $info->version > $latest->version) {
+                            $latest = $info;
+                        }
+                    }
+                    $updates[] = [
+                        'component' => $plugin->component,
+                        'installed_version' => $plugin->versiondb ? (string)$plugin->versiondb : null,
+                        'installed_release' => $plugin->release ? (string)$plugin->release : null,
+                        'available_version' => (string)$latest->version,
+                        'available_release' => $latest->release ? (string)$latest->release : null,
+                        'maturity' => self::maturity($latest->maturity),
+                        'url' => $latest->url ? (string)$latest->url : null,
+                    ];
                 }
                 $enabled = $plugin->is_enabled();
                 if ($enabled === false) {
@@ -291,7 +329,190 @@ class inventory extends base {
             }
         }
         return ['standard_count' => $standard, 'additional_count' => count($additional),
-            'additional_disabled' => $disabled, 'additional' => $additional];
+            'additional_disabled' => $disabled, 'additional' => $additional, 'updates' => $updates];
+    }
+
+    /**
+     * Maturity constant as a word.
+     *
+     * @param int|null $maturity
+     * @return string|null
+     */
+    protected static function maturity($maturity): ?string {
+        $names = [MATURITY_ALPHA => 'alpha', MATURITY_BETA => 'beta', MATURITY_RC => 'rc', MATURITY_STABLE => 'stable'];
+        return $names[$maturity] ?? null;
+    }
+
+    /**
+     * Operating system distribution from /etc/os-release, and the kernel as major.minor only.
+     *
+     * @return array
+     */
+    protected static function os(): array {
+        $out = ['family' => PHP_OS_FAMILY, 'name' => null, 'version_id' => null, 'pretty_name' => null,
+            'kernel' => preg_match('/^(\d+\.\d+)/', php_uname('r'), $m) ? $m[1] : null];
+        $raw = @is_readable('/etc/os-release') ? @file_get_contents('/etc/os-release') : false;
+        if ($raw) {
+            foreach (['NAME' => 'name', 'VERSION_ID' => 'version_id', 'PRETTY_NAME' => 'pretty_name'] as $key => $field) {
+                if (preg_match('/^' . $key . '="?([^"\n]*)"?$/m', $raw, $mm)) {
+                    $out[$field] = substr(trim($mm[1]), 0, 80);
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * File storage from the files table: real size without repeating the same content (contenthash),
+     * growth by date the content first appeared, and the split by type, component and course.
+     * Aggregated queries only; skipped while a quiz peak is running.
+     *
+     * @return array
+     */
+    public static function storage(): array {
+        global $DB;
+        $now = time();
+        $threshold = state::int('peakthreshold', 300, 0, 1000000);
+        if ($threshold > 0) {
+            $active = $DB->count_records_select(
+                'quiz_attempts',
+                "state = 'inprogress' AND preview = 0 AND timemodified >= :since",
+                ['since' => $now - 1800]
+            );
+            if ($active > $threshold) {
+                return ['skipped' => ['reason' => 'peak', 'attempts_active' => $active, 'threshold' => $threshold]];
+            }
+        }
+        $started = microtime(true);
+        $tz = \core_date::get_server_timezone_object();
+        $from = $now - 365 * DAYSECS;
+
+        // Unique contents: one row per contenthash, streamed.
+        $files = 0;
+        $bytes = 0;
+        $daily = [];
+        $rs = $DB->get_recordset_sql("SELECT contenthash, MIN(timecreated) AS firstseen, MAX(filesize) AS size
+                                        FROM {files}
+                                       WHERE filename <> '.'
+                                    GROUP BY contenthash");
+        foreach ($rs as $row) {
+            $files++;
+            $bytes += (int)$row->size;
+            if ((int)$row->firstseen >= $from) {
+                $day = (new \DateTime('@' . (int)$row->firstseen))->setTimezone($tz)->format('Y-m-d');
+                $daily[$day] = $daily[$day] ?? ['files' => 0, 'bytes' => 0];
+                $daily[$day]['files']++;
+                $daily[$day]['bytes'] += (int)$row->size;
+            }
+        }
+        $rs->close();
+        ksort($daily);
+        $growth = [];
+        foreach ($daily as $day => $v) {
+            $growth[] = ['date' => $day] + $v;
+        }
+
+        // By component, without repeating a content inside the same component.
+        $components = [];
+        $rs = $DB->get_recordset_sql("SELECT component, COUNT(1) AS files, SUM(size) AS bytes
+                                        FROM (SELECT component, contenthash, MAX(filesize) AS size
+                                                FROM {files} WHERE filename <> '.'
+                                            GROUP BY component, contenthash) u
+                                    GROUP BY component");
+        foreach ($rs as $row) {
+            $components[] = ['component' => (string)$row->component, 'files' => (int)$row->files, 'bytes' => (int)$row->bytes];
+        }
+        $rs->close();
+        usort($components, fn($x, $y) => $y['bytes'] <=> $x['bytes']);
+
+        // By type of content (mimetype grouped in PHP).
+        $types = [];
+        $rs = $DB->get_recordset_sql("SELECT mimetype, COUNT(1) AS files, SUM(size) AS bytes
+                                        FROM (SELECT mimetype, contenthash, MAX(filesize) AS size
+                                                FROM {files} WHERE filename <> '.'
+                                            GROUP BY mimetype, contenthash) u
+                                    GROUP BY mimetype");
+        foreach ($rs as $row) {
+            $type = self::content_type((string)$row->mimetype);
+            $types[$type] = $types[$type] ?? ['type' => $type, 'files' => 0, 'bytes' => 0];
+            $types[$type]['files'] += (int)$row->files;
+            $types[$type]['bytes'] += (int)$row->bytes;
+        }
+        $rs->close();
+        $types = array_values($types);
+        usort($types, fn($x, $y) => $y['bytes'] <=> $x['bytes']);
+
+        // By course: sum per context, then each context goes to the course found in its path.
+        $courses = [];
+        $coursectx = $DB->get_records_menu('context', ['contextlevel' => CONTEXT_COURSE], '', 'id, instanceid');
+        $rs = $DB->get_recordset_sql("SELECT c.path, SUM(u.size) AS bytes, COUNT(1) AS files
+                                        FROM (SELECT contextid, contenthash, MAX(filesize) AS size
+                                                FROM {files} WHERE filename <> '.'
+                                            GROUP BY contextid, contenthash) u
+                                        JOIN {context} c ON c.id = u.contextid
+                                    GROUP BY c.path");
+        foreach ($rs as $row) {
+            foreach (explode('/', trim((string)$row->path, '/')) as $ctxid) {
+                if (isset($coursectx[$ctxid]) && (int)$coursectx[$ctxid] !== SITEID) {
+                    $course = (int)$coursectx[$ctxid];
+                    $courses[$course] = $courses[$course] ?? ['course_id' => $course, 'files' => 0, 'bytes' => 0];
+                    $courses[$course]['files'] += (int)$row->files;
+                    $courses[$course]['bytes'] += (int)$row->bytes;
+                    break;
+                }
+            }
+        }
+        $rs->close();
+        usort($courses, fn($x, $y) => $y['bytes'] <=> $x['bytes']);
+        $courses = array_slice($courses, 0, 20);
+        if ($courses && self::send_names()) {
+            $names = $DB->get_records_list('course', 'id', array_column($courses, 'course_id'), '', 'id, shortname');
+            foreach ($courses as &$c) {
+                if (isset($names[$c['course_id']])) {
+                    $c['shortname'] = format_string(
+                        $names[$c['course_id']]->shortname,
+                        true,
+                        ['context' => \context_course::instance($c['course_id'])]
+                    );
+                }
+            }
+            unset($c);
+        }
+
+        return [
+            'unique_files' => $files,
+            'unique_bytes' => $bytes,
+            'growth_daily' => $growth,
+            'by_component' => $components,
+            'by_type' => $types,
+            'top_courses' => $courses,
+            'computed_ms' => (int)round((microtime(true) - $started) * 1000),
+        ];
+    }
+
+    /**
+     * Group a mimetype into a content type.
+     *
+     * @param string $mimetype
+     * @return string document|image|video|audio|archive|backup|other
+     */
+    public static function content_type(string $mimetype): string {
+        $mimetype = strtolower($mimetype);
+        if ($mimetype === 'application/vnd.moodle.backup') {
+            return 'backup';
+        }
+        foreach (['image/' => 'image', 'video/' => 'video', 'audio/' => 'audio'] as $prefix => $type) {
+            if (str_starts_with($mimetype, $prefix)) {
+                return $type;
+            }
+        }
+        if (preg_match('#(zip|x-tar|gzip|x-7z|x-rar|compressed)#', $mimetype)) {
+            return 'archive';
+        }
+        if (preg_match('#^(application/(pdf|msword|rtf|epub|vnd\.(openxmlformats|ms-|oasis))|text/)#', $mimetype)) {
+            return 'document';
+        }
+        return 'other';
     }
 
     /**
@@ -305,6 +526,7 @@ class inventory extends base {
             'courses' => $DB->count_records_select('course', 'id <> :site', ['site' => SITEID]),
             'courses_visible' => $DB->count_records_select('course', 'id <> :site AND visible = 1', ['site' => SITEID]),
             'users' => $DB->count_records('user', ['deleted' => 0]),
+            'users_deleted' => $DB->count_records('user', ['deleted' => 1]),
             'enrolments_active' => (int)$DB->get_field_sql("SELECT COUNT(1) FROM {user_enrolments} ue
                 JOIN {enrol} e ON e.id = ue.enrolid WHERE ue.status = 0 AND e.status = 0"),
             'activities' => array_map('intval', $DB->get_records_sql_menu("SELECT m.name, COUNT(cm.id)

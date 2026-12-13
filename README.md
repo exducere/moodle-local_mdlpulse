@@ -21,11 +21,13 @@ El cron de Moodle debe ejecutarse cada minuto.
 | Informe | Tarea programada | Frecuencia | Contenido |
 |---|---|---|---|
 | Latido | `send_heartbeat` | 1 min | Usuarios en línea, intentos de cuestionario en curso, inicios de sesión y fallidos, cron, cola ad hoc, tareas fallidas y largas, mantenimiento, carga, memoria, disco y conexiones de base de datos |
-| Actividad | `send_activity` | 5 min | Inicios de sesión, intentos y entregas en la ventana, usuarios activos 24 h/7 d/30 d, altas y matrículas nuevas |
-| Agenda | `send_agenda` | 1 h | Cuestionarios, tareas y sesiones de BigBlueButton de los próximos 14 días con alumnos esperados, cuestionarios por día, resumen de cada cuestionario cerrado (intentos, duración, pico de concurrencia y curva) e histórico por hora de intentos terminados. Estado del sistema (Check API) |
-| Inventario | `send_inventory` | 24 h y tras actualizar | Versión, actualizaciones, comprobaciones de estado, seguridad y rendimiento, entorno de la versión actual y la siguiente, ajustes de PHP permitidos, base de datos, cachés y plugins adicionales |
+| Actividad | `send_activity` | 5 min | Inicios de sesión, intentos y entregas en la ventana (también por cuestionario y por tarea), usuarios activos 24 h/7 d/30 d, altas, borrados y matrículas nuevas |
+| Agenda | `send_agenda` | 1 h | Cuestionarios, tareas y sesiones de BigBlueButton de los próximos 14 días con alumnos esperados, cuestionarios por día, resumen de cada cuestionario cerrado (intentos, duración, pico de concurrencia y curva) e histórico por hora de intentos terminados. Tiempo de uso por día (sesiones, media y mediana por usuario). Estado del sistema (Check API) |
+| Inventario | `send_inventory` | 24 h y tras actualizar | Versión, actualizaciones (también de plugins), comprobaciones de estado, seguridad y rendimiento con su texto, entorno de la versión actual y la siguiente, ajustes de PHP permitidos del cron y de la web, distribución del sistema, base de datos, cachés, almacenamiento de archivos (total, crecimiento, por tipo, componente y curso) y plugins adicionales |
 
-Nunca envía nombres de usuarios, correos, IP, respuestas, notas individuales, phpinfo, rutas, nombre del host ni secretos. Los nombres de cursos y actividades se pueden desactivar.
+Nunca envía nombres de usuarios, correos, IP, respuestas, notas individuales, nombres de archivos, phpinfo, rutas, nombre del host ni secretos. En el texto de las comprobaciones las rutas del servidor se sustituyen por `[dataroot]`, `[dirroot]`… Los nombres de cursos y actividades se pueden desactivar.
+
+Los ajustes de PHP de la web se toman, como mucho cada 6 horas, durante una visita normal a una página, y viajan en el siguiente inventario. El cálculo del almacenamiento y la agenda pesada se saltan durante un pico de cuestionarios.
 
 ## Ajustes
 

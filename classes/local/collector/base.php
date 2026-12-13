@@ -112,8 +112,10 @@ abstract class base {
         $cursor = (int)$cursor;
         // Skip gaps in the ids (log purged, or an empty log when the cursor was set) so the cap below
         // counts real rows.
-        $nextid = (int)$DB->get_field_sql('SELECT MIN(id) FROM {logstore_standard_log} WHERE id > :cursor',
-            ['cursor' => $cursor]);
+        $nextid = (int)$DB->get_field_sql(
+            'SELECT MIN(id) FROM {logstore_standard_log} WHERE id > :cursor',
+            ['cursor' => $cursor]
+        );
         if ($nextid > $cursor + 1) {
             $cursor = $nextid - 1;
         }
@@ -140,21 +142,57 @@ abstract class base {
     }
 
     /**
-     * Results of a Check API family: only reference and status (summaries may contain server paths).
+     * Results of a Check API family: reference, status, a plain text summary with server paths
+     * replaced, and the action link Moodle offers.
      *
      * @param string $type status, security or performance
-     * @return array list of ['ref' => string, 'status' => string]
+     * @return array list of ['ref', 'name', 'status', 'summary', 'action']
      */
     protected static function checks(string $type): array {
         $out = [];
         foreach (\core\check\manager::get_checks($type) as $check) {
             $ref = $check->get_ref();
-            $status = self::safe('check_' . $ref, function () use ($check) {
-                return $check->get_result()->get_status();
+            $result = self::safe('check_' . $ref, fn() => $check->get_result());
+            $action = self::safe('check_action_' . $ref, function () use ($check) {
+                $link = $check->get_action_link();
+                return $link ? ['text' => self::plain((string)$link->text, 120), 'url' => $link->url->out(false)] : null;
             });
-            $out[] = ['ref' => $ref, 'status' => $status ?? 'unknown'];
+            $out[] = [
+                'ref' => $ref,
+                'name' => self::safe('check_name_' . $ref, fn() => self::plain($check->get_name(), 120)),
+                'status' => $result ? $result->get_status() : 'unknown',
+                'summary' => $result ? self::plain($result->get_summary(), 500) : null,
+                'action' => $action,
+            ];
         }
         return $out;
+    }
+
+    /**
+     * HTML to one line of plain text, without server paths, cut to a length.
+     *
+     * @param string $html
+     * @param int $max
+     * @return string
+     */
+    public static function plain(string $html, int $max): string {
+        global $CFG;
+        $text = html_entity_decode(
+            strip_tags(preg_replace('#<(/?(p|div|li|ul|ol|br|tr|td|th|h[1-6])\b[^>]*)>#i', ' <$1>', $html)),
+            ENT_QUOTES | ENT_HTML5,
+            'UTF-8'
+        );
+        $paths = [];
+        foreach (['dataroot', 'dirroot', 'tempdir', 'cachedir', 'localcachedir', 'backuptempdir', 'libdir'] as $name) {
+            if (!empty($CFG->$name) && strlen($CFG->$name) > 1) {
+                $paths[$CFG->$name] = '[' . $name . ']';
+            }
+        }
+        // Longest first, so /var/www/moodledata is not replaced by a shorter root first.
+        uksort($paths, fn($x, $y) => strlen($y) <=> strlen($x));
+        $text = strtr($text, $paths);
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        return \core_text::strlen($text) > $max ? \core_text::substr($text, 0, $max - 1) . '…' : $text;
     }
 
     /**
