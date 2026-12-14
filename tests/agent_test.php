@@ -24,14 +24,15 @@ use local_mdlpulse\local\collector\agenda;
 use local_mdlpulse\local\collector\base;
 use local_mdlpulse\local\collector\inventory;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(reporter::class)]
 /**
  * Tests of the MDL Pulse agent.
  *
  * @package    local_mdlpulse
  * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_mdlpulse\local\reporter
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(reporter::class)]
 final class agent_test extends \advanced_testcase {
     /** @var array requests captured by the fake transport */
     protected $requests = [];
