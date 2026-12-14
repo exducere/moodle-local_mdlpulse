@@ -1,59 +1,76 @@
-# MDL Pulse para Moodle (`local_mdlpulse`)
+# MDL Pulse agent for Moodle (`local_mdlpulse`)
 
-Agente de MDL Pulse. Envía a la plataforma datos **agregados** de este Moodle para vigilarlo y, sobre todo, **prever la carga antes de que el sitio falle**: cuestionarios y entregas que vienen, con sus alumnos esperados, y el histórico de los cuestionarios rendidos para gráficas e informes.
+MDL Pulse monitors a Moodle site and forecasts load peaks before the site fails. This local plugin is the agent: it sends **aggregated** data about the site to the MDL Pulse service. That data covers upcoming quizzes and assignments with their expected participants, live activity, usage time, file storage, and server and Moodle health. MDL Pulse turns it into dashboards, history reports and alerts.
 
-- Moodle 4.4 a 5.3 (probado en 4.4.12 con PHP 8.3 y 5.3.2 con PHP 8.4, PostgreSQL 17). MySQL/MariaDB soportados por diseño, sin probar aún.
-- Sin tablas propias: el estado vive en `config_plugins`.
-- Descarga: <https://download.mdlpulse.app/moodle/local_mdlpulse/latest.zip> (versiones concretas en `…/local_mdlpulse/local_mdlpulse-<versión>.zip`).
-- Documentación: <https://docs.mdlpulse.app/moodle/>.
-- Contrato de la API: `contracts/agent-api-v1.md` del repositorio de MDL Pulse.
+## Requirements
 
-## Instalación
+- Moodle 4.1 LTS to 5.3. Tested on 4.1.22 with PHP 7.4, 4.4.12 with PHP 8.3 and 5.3.2 with PHP 8.4, on PostgreSQL 17 and MariaDB 10.11.
+- The Moodle cron running every minute.
+- Outbound HTTPS from the Moodle server to `https://api.mdlpulse.app`.
+- **An account on the external MDL Pulse service** (<https://mdlpulse.app>). Without it the plugin sends nothing. See the site for plans. A one-time enrolment token is created in MDL Pulse when you add a Moodle site.
 
-1. Copie la carpeta como `local/mdlpulse` (en Moodle 5.1 o posterior: `public/local/mdlpulse`), o descargue el zip de download.mdlpulse.app e instálelo desde *Administración del sitio › Extensiones › Instalar plugins*.
-2. En *Extensiones › Locales › MDL Pulse › Ajustes* pegue el token de enrolamiento (`mdlp_enr_…`). Al guardar, el sitio se conecta y el token se borra.
-3. Compruebe en *MDL Pulse › Estado de MDL Pulse* que aparece «Conectado». Ahí puede ver la vista previa exacta de cada envío.
+The plugin has no dependencies on other plugins and creates no database tables. Its state is kept in `config_plugins`.
 
-El cron de Moodle debe ejecutarse cada minuto.
+## Installation
 
-## Qué envía
+1. Install the ZIP from *Site administration > Plugins > Install plugins*, or copy the folder to `local/mdlpulse`. On Moodle 5.1 and later, copy it to `public/local/mdlpulse`.
+2. In MDL Pulse, add the site and copy the enrolment token (`mdlp_enr_…`).
+3. In *Site administration > Plugins > Local plugins > MDL Pulse > Settings*, paste the token and save. The site connects at once and the token is then deleted.
+4. *MDL Pulse status* should now show "Connected". That page also shows a preview of the exact JSON each report would send.
 
-| Informe | Tarea programada | Frecuencia | Contenido |
+## What is sent
+
+| Report | Scheduled task | Default frequency | Content |
 |---|---|---|---|
-| Latido | `send_heartbeat` | 1 min | Usuarios en línea, intentos de cuestionario en curso, inicios de sesión y fallidos, cron, cola ad hoc, tareas fallidas y largas, mantenimiento, carga, memoria, disco y conexiones de base de datos |
-| Actividad | `send_activity` | 5 min | Inicios de sesión, intentos y entregas en la ventana (también por cuestionario y por tarea), usuarios activos 24 h/7 d/30 d, altas, borrados y matrículas nuevas |
-| Agenda | `send_agenda` | 1 h | Cuestionarios, tareas y sesiones de BigBlueButton de los próximos 14 días con alumnos esperados, cuestionarios por día, resumen de cada cuestionario cerrado (intentos, duración, pico de concurrencia y curva) e histórico por hora de intentos terminados. Tiempo de uso por día (sesiones, media y mediana por usuario). Estado del sistema (Check API) |
-| Inventario | `send_inventory` | 24 h y tras actualizar | Versión, actualizaciones (también de plugins), comprobaciones de estado, seguridad y rendimiento con su texto, entorno de la versión actual y la siguiente, ajustes de PHP permitidos del cron y de la web, distribución del sistema, base de datos, cachés, almacenamiento de archivos (total, crecimiento, por tipo, componente y curso) y plugins adicionales |
+| Heartbeat | `send_heartbeat` | 1 min | Users online, quiz attempts in progress, logins and failed logins, cron, ad hoc queue, failed and long running tasks, maintenance mode, server load, memory, disk and database connections |
+| Activity | `send_activity` | 5 min | Logins, quiz attempts and assignment submissions in the window (also per activity), active users over 24 h, 7 days and 30 days, new and deleted users, new enrolments |
+| Agenda | `send_agenda` | 1 h | Quizzes, assignments and BigBlueButton sessions of the next 14 days with expected participants, quizzes per day, summary of each closed quiz, hourly history of finished attempts, usage time per day, system status checks |
+| Inventory | `send_inventory` | Daily and after each upgrade | Moodle version and available updates (also for plugins), status, security and performance checks, environment checks, an allowed list of PHP settings (cron and web), operating system distribution, database version, caches, file storage totals and additional plugins |
 
-Nunca envía nombres de usuarios, correos, IP, respuestas, notas individuales, nombres de archivos, phpinfo, rutas, nombre del host ni secretos. En el texto de las comprobaciones las rutas del servidor se sustituyen por `[dataroot]`, `[dirroot]`… Los nombres de cursos y actividades se pueden desactivar.
+**Never sent:** names, email addresses or IP addresses of users, answers, individual grades, file names, phpinfo, server paths, host names, environment variables or secrets. In the text of the status checks, server paths are replaced with `[dataroot]`, `[dirroot]` and similar. Course and activity names can be switched off in the settings.
 
-Los ajustes de PHP de la web se toman, como mucho cada 6 horas, durante una visita normal a una página, y viajan en el siguiente inventario. El cálculo del almacenamiento y la agenda pesada se saltan durante un pico de cuestionarios.
+The web PHP settings are read during a normal page request, at most every 6 hours. File storage and the heavier agenda queries are skipped while many quiz attempts are active (see the peak threshold setting).
 
-## Ajustes
+## Settings
 
-| Ajuste | Defecto | Para qué |
+| Setting | Default | Purpose |
 |---|---|---|
-| Enviar datos | Sí | Interruptor general |
-| Token de enrolamiento | (vacío) | Un solo uso |
-| Enviar nombres de cursos y actividades | Sí | Alertas legibles |
-| Horizonte de la agenda | 14 días | Cuánto mirar hacia delante (vacío o 0: 14) |
-| Histórico de cuestionarios la primera vez | 30 días | Carga inicial para gráficas (vacío o 0: 30) |
-| Umbral de pico | 300 intentos | Con más intentos activos, la agenda no hace consultas pesadas |
+| Send data to MDL Pulse | Yes | Main switch |
+| Enrolment token | (empty) | One-time token from MDL Pulse |
+| Send course and activity names | Yes | Readable alerts. When off, only ids are sent |
+| Agenda horizon (days) | 14 | How far ahead the agenda looks |
+| Quiz history to load the first time (days) | 30 | Initial history for charts |
+| Peak threshold (quiz attempts) | 300 | Above this, heavy queries are skipped |
 
-## Línea de comandos
+## Command line
 
 ```bash
-php local/mdlpulse/cli/report.php --kind=agenda --preview   # ver el JSON sin enviarlo
+php local/mdlpulse/cli/report.php --kind=agenda --preview   # print the JSON without sending it
 php local/mdlpulse/cli/report.php --kind=all --send
 ```
 
-Pruebas: `vendor/bin/phpunit local/mdlpulse/tests/agent_test.php`.
-
-La dirección de la API es fija (`https://api.mdlpulse.app`) y no aparece en los ajustes. Solo para desarrollo se puede cambiar en `config.php`:
+The API address is fixed. For development only, it can be changed in `config.php`:
 
 ```php
-$CFG->forced_plugin_settings['local_mdlpulse']['endpoint'] = 'https://staging.mdlpulse.app';
-$CFG->local_mdlpulse_allow_http = true; // solo si el servidor de pruebas no usa HTTPS
+$CFG->forced_plugin_settings['local_mdlpulse']['endpoint'] = 'https://staging.example.com';
 ```
 
-Si el servidor de pruebas está en una red privada, vacíe también `curlsecurityblockedhosts`.
+## Privacy
+
+The plugin stores no personal data and implements the Privacy API as a null provider. Everything sent to MDL Pulse is aggregated, and you can check it with the preview on the status page.
+
+## Support
+
+- Documentation: <https://docs.mdlpulse.app/moodle/>
+- Issues: <https://github.com/exducere/moodle-local_mdlpulse/issues>
+- Source: <https://github.com/exducere/moodle-local_mdlpulse>
+
+## License
+
+2026 Exducere Online <https://mdlpulse.app>
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.

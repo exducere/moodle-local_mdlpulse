@@ -23,7 +23,7 @@ use local_mdlpulse\local\state;
  * server settings. phpinfo is never sent: no host name, kernel, paths, environment or secrets.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class inventory extends base {
@@ -502,7 +502,7 @@ class inventory extends base {
             return 'backup';
         }
         foreach (['image/' => 'image', 'video/' => 'video', 'audio/' => 'audio'] as $prefix => $type) {
-            if (str_starts_with($mimetype, $prefix)) {
+            if (strpos($mimetype, $prefix) === 0) {
                 return $type;
             }
         }

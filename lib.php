@@ -18,7 +18,7 @@
  * Library callbacks.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -33,4 +33,12 @@ function local_mdlpulse_enrolment_token_updated(): void {
         return;
     }
     \local_mdlpulse\local\enrolment::enrol_pending();
+}
+
+/**
+ * Legacy callback for Moodle 4.1 to 4.3, before the hooks API. On 4.4 and later Moodle calls the
+ * hook in db/hooks.php instead and skips this function.
+ */
+function local_mdlpulse_before_http_headers(): void {
+    \local_mdlpulse\hook_callbacks::capture_web_settings();
 }

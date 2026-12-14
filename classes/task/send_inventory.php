@@ -20,7 +20,7 @@ namespace local_mdlpulse\task;
  * Scheduled task: send the inventory report.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class send_inventory extends send_report {

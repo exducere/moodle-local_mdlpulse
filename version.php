@@ -18,15 +18,15 @@
  * MDL Pulse agent: sends aggregated telemetry of this Moodle site to MDL Pulse.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mdlpulse';
-$plugin->version   = 2026121301;
-$plugin->requires  = 2024042200; // Moodle 4.4.
-$plugin->supported = [404, 503];
-$plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.2.0';
+$plugin->version   = 2026121400;
+$plugin->requires  = 2022112800; // Moodle 4.1.
+$plugin->supported = [401, 503];
+$plugin->maturity  = MATURITY_BETA;
+$plugin->release   = '0.2.1';

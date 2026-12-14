@@ -22,7 +22,7 @@ use local_mdlpulse\local\state;
  * Hook callbacks.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_callbacks {
@@ -40,6 +40,14 @@ class hook_callbacks {
      * @param \core\hook\output\before_http_headers $hook
      */
     public static function before_http_headers(\core\hook\output\before_http_headers $hook): void {
+        self::capture_web_settings();
+    }
+
+    /**
+     * Store the web PHP settings if the stored copy is older than the TTL. Shared by the hook
+     * (Moodle 4.4+) and the legacy lib.php callback (Moodle 4.1 to 4.3).
+     */
+    public static function capture_web_settings(): void {
         if (CLI_SCRIPT || during_initial_install() || !empty($GLOBALS['CFG']->upgraderunning)) {
             return;
         }

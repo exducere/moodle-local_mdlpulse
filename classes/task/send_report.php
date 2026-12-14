@@ -22,7 +22,7 @@ use local_mdlpulse\local\reporter;
  * Base of the scheduled tasks: each one sends one kind of report.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class send_report extends \core\task\scheduled_task {

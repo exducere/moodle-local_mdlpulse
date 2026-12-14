@@ -28,7 +28,7 @@ use local_mdlpulse\local\collector\inventory;
  * Tests of the MDL Pulse agent.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(reporter::class)]
@@ -46,7 +46,7 @@ final class agent_test extends \advanced_testcase {
         $this->requests = [];
         client::set_transport(function (string $url, array $headers, string $body) use ($status, $answer) {
             $this->requests[] = ['url' => $url, 'headers' => $headers, 'body' => $body];
-            if (str_ends_with($url, '/enroll')) {
+            if (substr($url, -7) === '/enroll') {
                 return ['status' => 201, 'body' => json_encode(['agent_id' => 'agt_1', 'agent_secret' => 'sec_1',
                     'monitor_id' => 'mon_1'])];
             }
@@ -325,12 +325,13 @@ final class agent_test extends \advanced_testcase {
     public function test_activity_per_quiz_and_deleted_users(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('enabled_stores', 'logstore_standard', 'tool_log');
         $gen = $this->getDataGenerator();
         $deleted = $gen->create_user();
         delete_user($deleted);
         $u1 = $gen->create_user();
         $u2 = $gen->create_user();
+        // Enabled only now, so the events above are not buffered by the log store; rows are inserted below.
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
         $row = fn($event, $user, $cm) => (object)['eventname' => $event, 'component' => 'mod_quiz',
             'action' => 'x', 'target' => 'attempt', 'crud' => 'u', 'edulevel' => 2, 'contextid' => 1,
             'contextlevel' => CONTEXT_MODULE, 'contextinstanceid' => $cm, 'userid' => $user, 'anonymous' => 0,

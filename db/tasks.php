@@ -18,7 +18,7 @@
  * Scheduled tasks. Times are spread with "R" so that many sites do not report at the same second.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

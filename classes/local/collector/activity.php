@@ -22,7 +22,7 @@ use local_mdlpulse\local\state;
  * Every 5 minutes: access pattern and activity since the last accepted report.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class activity extends base {

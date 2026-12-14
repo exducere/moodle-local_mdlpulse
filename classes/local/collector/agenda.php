@@ -24,7 +24,7 @@ use local_mdlpulse\local\state;
  * This is the input of the load forecast. The heavy part is skipped while a peak is running.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class agenda extends base {

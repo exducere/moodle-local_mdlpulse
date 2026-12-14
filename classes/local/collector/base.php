@@ -24,7 +24,7 @@ use local_mdlpulse\local\state;
  * Every helper is defensive: a failing metric becomes null, never an exception that would stop the report.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class base {

@@ -22,7 +22,7 @@ namespace local_mdlpulse\local;
  * Administrator settings and agent state are both stored in config_plugins.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class state {

@@ -20,7 +20,7 @@ namespace local_mdlpulse\local;
  * Exchanges the one-time enrolment token for the agent credential.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class enrolment {

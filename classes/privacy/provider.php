@@ -20,7 +20,7 @@ namespace local_mdlpulse\privacy;
  * Privacy provider: the plugin stores no personal data and sends only aggregated counts.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements \core_privacy\local\metadata\null_provider {

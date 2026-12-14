@@ -22,7 +22,7 @@ use local_mdlpulse\local\state;
  * Every minute: live load and health. Only cheap, indexed counts.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class heartbeat extends base {
@@ -183,7 +183,7 @@ class heartbeat extends base {
         $load = self::safe('loadavg', fn() => function_exists('sys_getloadavg') ? sys_getloadavg() : null);
         $cpus = self::safe('cpus', function () {
             $info = @is_readable('/proc/cpuinfo') ? @file_get_contents('/proc/cpuinfo') : false;
-            return $info ? substr_count($info, "\nprocessor") + (str_starts_with($info, 'processor') ? 1 : 0) : null;
+            return $info ? substr_count($info, "\nprocessor") + (strpos($info, 'processor') === 0 ? 1 : 0) : null;
         });
         $mem = self::safe('memory', function () {
             $raw = @is_readable('/proc/meminfo') ? @file_get_contents('/proc/meminfo') : false;

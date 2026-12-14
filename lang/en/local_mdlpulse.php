@@ -18,7 +18,7 @@
  * Strings for local_mdlpulse, language en.
  *
  * @package    local_mdlpulse
- * @copyright  2026 MDL Pulse
+ * @copyright  2026 Exducere Online <https://mdlpulse.app>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -50,16 +50,16 @@ $string['pluginname'] = 'MDL Pulse';
 $string['preview'] = 'Preview';
 $string['preview_desc'] = 'This is exactly the JSON that would be sent now. Nothing was sent.';
 $string['preview_heading'] = 'Preview: {$a}';
-$string['privacy:metadata'] = 'The MDL Pulse plugin stores no personal data. It sends MDL Pulse only aggregated counts of the site (users online, logins, quiz attempts, upcoming activities with their expected number of participants), never data that identifies a user.';
+$string['privacy:metadata'] = 'The MDL Pulse plugin stores no personal data. It sends the external MDL Pulse service (https://mdlpulse.app) only aggregated data about the site: counts of users, logins, quiz attempts and submissions, upcoming activities with their expected number of participants, usage time and file storage totals, and server and Moodle health information. No data that identifies a user is sent.';
 $string['report'] = 'Report';
 $string['report_activity'] = 'Activity';
-$string['report_activity_desc'] = 'Every 5 minutes: logins and failed logins, quiz attempts and assignment submissions, active users.';
+$string['report_activity_desc'] = 'Every 5 minutes: logins and failed logins, quiz attempts and assignment submissions (also per activity), active and deleted users.';
 $string['report_agenda'] = 'Agenda';
 $string['report_agenda_desc'] = 'Every hour: upcoming quizzes, assignments and live sessions with expected participants, quizzes per day, summary of closed quizzes and hourly history of finished attempts.';
 $string['report_heartbeat'] = 'Heartbeat';
 $string['report_heartbeat_desc'] = 'Every minute: users online, quiz attempts in progress, cron, ad hoc queue, failed and long running tasks, server load.';
 $string['report_inventory'] = 'Inventory';
-$string['report_inventory_desc'] = 'Every day and after each upgrade: Moodle version, updates, system status, security and performance checks, environment, allowed PHP settings, database and plugins.';
+$string['report_inventory_desc'] = 'Every day and after each upgrade: Moodle version, updates of Moodle and plugins, system status, security and performance checks, environment, allowed PHP settings of cron and web, operating system, database, file storage and plugins.';
 $string['reports'] = 'Reports';
 $string['sendnames'] = 'Send course and activity names';
 $string['sendnames_desc'] = 'Makes forecast alerts actionable ("Final exam, MATH101"). When off, only identifiers are sent.';
